@@ -1,0 +1,43 @@
+# 2. Functional Requirements & Course Contribution Map
+
+**Project:** Pheals  
+**Author:** Raphael Chukwudi Ani  
+**Courses:** AIDA 2154 (Computer Vision) & AIDA 1145 (Data Engineering)
+
+---
+
+## 2.1 Overall Solution Functional Requirements (12 Testable Functions)
+
+The shared project framework requires **at least 10 overall solution functions** recorded with tests, status, and verifiable evidence. Pheals records **12 testable functions** spanning Computer Vision, Data Engineering, and integrated application workflows.
+
+| ID | Solution Function | Course Alignment | Primary Implementation | Verification / Test Cases (Positive & Negative) | Status | Evidence Location |
+|---|---|---|---|---|---|---|
+| **FR-01** | **User Authentication, Profile & Avatar Storage** | AIDA 1145 (Primary) | `backend/app/api/auth.py`, `public.users`, Supabase Storage | **Pos:** Register/login, upload avatar to owner-scoped bucket. **Neg:** Reject unauthenticated write or cross-user avatar overwrite via RLS. | **Implemented & Tested** | `backend/app/api/auth.py`, Supabase Storage RLS migrations |
+| **FR-02** | **Selfie Verification Challenge Initiation & Rate Limiting** | Shared (AIDA 2154 + 1145) | `backend/app/api/auth.py`, `public.verification_challenges` | **Pos:** Issue server-randomized 3D pose token (`turn_left/right`, `look_up/down`). **Neg:** Block >20 starts/hour and lock after 5 failed attempts; test concurrent start race condition. | **Implemented & Hardening** | `backend/app/api/auth.py`, code-review P2 audit log |
+| **FR-03** | **Secure Image Pre-Decode & Preprocessing Pipeline** | AIDA 2154 (Primary) | `backend/app/services/liveness.py` | **Pos:** Download reference photo to unique temp filename, decode, run YuNet face alignment & ROI crop. **Neg:** Reject oversized/decompression-bomb dimensions pre-decode; reject 0-face or corrupted payloads. | **Implemented & Tested** | `backend/app/services/liveness.py` |
+| **FR-04** | **1:1 Facial Identity Matching (YuNet + SFace)** | AIDA 2154 (Primary) | `backend/app/services/liveness.py` | **Pos:** Same-person live frame vs. profile photo scores `>= 0.363` cosine similarity. **Neg:** Different-person impostor or heavily occluded face scores `< 0.363` and is rejected. | **Implemented & Tested** | `backend/app/services/liveness.py`, multi-device test logs |
+| **FR-05** | **Passive Anti-Spoofing Ensemble (MiniFASNetV2 + V1SE)** | AIDA 2154 (Primary) | `backend/app/services/liveness.py` | **Pos:** Live human presentation achieves ensemble real-probability `>= 0.70`. **Neg:** Phone-screen replay or printed photo scores `< 0.70` and fails verification. | **Implemented & Tested** | `backend/app/services/liveness.py`, `docs/aida-2154-computer-vision/` |
+| **FR-06** | **Active 3D Head-Pose Liveness Validation** | AIDA 2154 (Primary) | `backend/app/services/liveness.py`, `backend/app/api/auth.py` | **Pos:** Performing assigned pose (`turn_left`, `turn_right`, `look_up`, `look_down`) passes. **Neg:** Static frontal frame or wrong direction fails pose gate. | **Implemented & Tested** | `backend/app/services/liveness.py` |
+| **FR-07** | **Event Creation, Host Management & GIS Map Discovery** | Shared (AIDA 1145 + App) | `backend/app/api/events.py`, `public.events`, Leaflet web/mobile map | **Pos:** Host creates geocoded Red Deer event; users filter by `>=75%` interest affinity and view map pins. **Neg:** Invalid coordinates or unauthorized non-host edit rejected. | **Implemented & Tested** | `backend/app/api/events.py`, Vite v8.3.8 build (commit `e469ac5`) |
+| **FR-08** | **Ticketing, Host Cancellation & Partial-Refund Ledger** | AIDA 1145 (Primary) | `backend/app/api/events.py`, `public.tickets`, cancellation SQL migration | **Pos:** Issue valid ticket; host cancellation triggers atomic status update, partial-refund calculation, and cancellation email. **Neg:** Duplicate booking or unauthorized cancellation rejected idempotently. | **Implemented & Tested** | `backend/app/api/events.py`, `backend/migrations/` |
+| **FR-09** | **Mutable Event Group Chats, Host Follows & Notifications** | AIDA 1145 (Primary) | Chat/notification routes & tables, web + Expo clients | **Pos:** Follow host, receive deep-linked notification with consistent timestamps, toggle chat mute across web & mobile. **Neg:** Non-participant denied event chat read/write. | **Implemented & Tested** | Git commit `e469ac5`, Vite build & Expo verification |
+| **FR-10** | **24-Hour Trip-Safety Check-In & `pg_cron` Outbox Dispatch** | AIDA 1145 (Primary) | `public.safety_outbox`, `pg_cron` migration, Render cron job | **Pos:** Overdue safety record picked up by `pg_cron` and marked dispatched once. **Neg:** Repeated cron ticks do not send duplicate alerts (idempotency check). | **Implemented & Tested** | `backend/migrations/`, Render cron configuration |
+| **FR-11** | **Row-Level Security (RLS) & Service-Role Data Isolation** | AIDA 1145 (Primary) | Supabase RLS SQL policies, FastAPI backend | **Pos:** Authenticated backend service-role executes permitted transactions. **Neg:** Direct public/anon Data API queries (`SELECT/INSERT/UPDATE/DELETE`) on protected tables return permission denied. | **Implemented & Auditing** | Supabase Advisors report, RLS SQL migration scripts |
+| **FR-12** | **Human Review & Verification Lockout Override Workflow** | AIDA 2154 (Governance) | `backend/app/api/auth.py`, governance documentation | **Pos:** User hitting 5-failure cap (e.g., accessibility/lighting issue) receives clear fallback guidance for avatar update or manual review. **Neg:** No silent permanent ban triggered automatically. | **Documented & Enforced** | `docs/aida-2154-computer-vision/AIDA_2154_CV_DELIVERABLES.md` |
+
+---
+
+## 2.2 Distinct Course Contribution Map
+
+To guarantee clear academic separation and avoid double-counting work across courses, each course owns distinct artifacts, engineering problems, and evaluation evidence within the single **Pheals** repository:
+
+| Dimension | **AIDA 2154 — Computer Vision** | **AIDA 1145 — Data Engineering (Ingestion & Warehousing)** |
+|---|---|---|
+| **Core Technical Focus** | Biometric image analysis: face detection, alignment, 1:1 embedding similarity, passive presentation-attack detection (anti-spoofing), and 3D head-pose estimation. | Data architecture & lifecycle: relational schema design, grain definition, service-role ingestion contracts, SQL migrations, Row-Level Security (RLS), transactional idempotency, and scheduled outbox processing. |
+| **Primary Code / Artifact Locations** | `backend/app/services/liveness.py`<br>`backend/app/api/auth.py` (CV challenge & score gating)<br>`backend/eval/` (CV baseline vs. full evaluation)<br>`docs/aida-2154-computer-vision/` | `backend/migrations/` (schema, host cancellations, RLS, `pg_cron`)<br>`backend/app/api/auth.py` & `events.py` (DB state, concurrency, rate caps, refund ledger)<br>Supabase Postgres + Storage policies & Render cron config<br>`docs/aida-1145-data-engineering/` |
+| **Data & Models Owned** | OpenCV Zoo **YuNet** & **SFace**; **MiniFASNetV2** & **MiniFASNetV1SE**; consenting multi-device genuine, impostor, and print/screen spoof image sets. | Relational tables (`users`, `verification_challenges`, `events`, `tickets`, `chat`, `follows`, `notifications`, `safety_outbox`), storage buckets, and test batch/negative-case payloads. |
+| **Evaluation & Evidence Criteria** | Identity-only baseline vs. full liveness pipeline comparison; TAR, FAR, FRR, APCER, BPCER; threshold sensitivity (`0.363`, `0.70`); lighting/blur/pose failure analysis; biometric ethics & human override. | ERD & table grain accuracy; RLS negative access tests; legacy Data API removal verification; idempotent cancellation/partial-refund & `pg_cron` outbox tests; concurrent attempt-cap integrity. |
+| **Integration Interface (How Both Courses Connect)** | `liveness.py` consumes reference image bytes fetched via AIDA 1145's authenticated Storage layer and returns structured CV scores (`cosine_sim`, `liveness_prob`, `pose_ok`, `decision`, `reason`). | `auth.py` and `public.verification_challenges` persist challenge tokens, enforce atomic attempt/rate limits, store only verification outcomes (never exposing raw selfies publicly), and feed verified status into `public.users` for downstream event/safety workflows. |
+
+### Shared Application Glue (Not Claimed Exclusively by Either Course)
+- React/Vite web UI (`web/`), Expo React Native client (`mobile/`), Leaflet map rendering, and Render hosting infrastructure serve as the user-facing delivery layer that lets instructors and peers inspect both AIDA 2154 and AIDA 1145 live end-to-end.
