@@ -1,0 +1,90 @@
+services:
+  # 1. FastAPI Backend (pre-bakes ONNX models at build time)
+  - type: web
+    name: pheals-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python scripts/download_liveness_models.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_DOWNLOAD_LIVENESS_MODELS
+        value: "false"
+      - key: QR_SIGNING_SECRET
+        sync: false
+      - key: SAFETY_CRON_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SAFETY_FROM_EMAIL
+        value: "Pheals Safety <safety@pheals.ca>"
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: SAFETY_CRON_HEARTBEAT_URL
+        sync: false
+
+  # 2. 1-Minute Safety Scheduler (overdue check-ins, SOS retries, outbox & expired share PII purge)
+  - type: cron
+    name: pheals-safety-overdue-cron
+    runtime: python
+    plan: starter
+    schedule: "* * * * *"
+    buildCommand: "true"
+    startCommand: >-
+      sh -c 'if [ -z "$BACKEND_URL" ]; then echo "ERROR: BACKEND_URL is empty" >&2; exit 1; fi;
+      curl -fsS --max-time 55 -X POST
+      -H "X-Cron-Secret: $SAFETY_CRON_SECRET"
+      "$BACKEND_URL/safety/internal/process-overdue"'
+    envVars:
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: pheals-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: SAFETY_CRON_SECRET
+        fromService:
+          type: web
+          name: pheals-api
+          envVarKey: SAFETY_CRON_SECRET
+
+  # 3. React/Vite Web App (Static Site on Render CDN)
+  - type: web
+    name: pheals-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: pheals-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

@@ -1,0 +1,44 @@
+# --- Secrets & Environment Variables ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python & Virtual Environments ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Node / React Frontend ---
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# --- OpenCV / Computer Vision & Local Data Artifacts ---
+*.onnx
+*.pt
+*.pth
+*.h5
+tmp/
+uploads/
+debug_faces/
+*.log
+
+# --- OS & IDE Files (Windows / VS Code) ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+SUPABASE_JWT_SECRET
